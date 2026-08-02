@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CommutAI — Live Transit Dashboard</title>
+<meta name="description" content="Check live bus status, routes, seat availability and announcements — no login required." />
+
+<!-- Fonts: Rajdhani (signage display), Inter (body), JetBrains Mono (live data / split-flap digits) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+<!-- TailwindCSS -->
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="js/tailwind.config.js"></script>
+
+<!-- Supabase JS client (for realtime bus/seat/announcement updates) -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<!-- App styles -->
+<link rel="stylesheet" href="css/styles.css">
+</head>
+
+<body class="bg-paper text-ink font-body antialiased">
+<a href="#main" class="skip-link">Skip to main content</a>
+
+
+<!-- ============ TOP NAV ============ -->
+<header class="sticky top-0 z-40 bg-signal text-mist border-b border-white/10">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="flex items-center justify-between h-16">
+      <a href="#top" class="flex items-center gap-2.5 font-signage font-700 text-xl">
+        <img src="images/logo2.png.png" alt="CommutAI Logo" class="w-45 h-40 object-contain">
+
+      <nav class="hidden md:flex items-center gap-7 text-sm font-medium" aria-label="Primary">
+        <a href="#live-status" class="hover:text-amber transition-colors">Live Status</a>
+        <a href="#live-map" class="hover:text-amber transition-colors">Live Map</a>
+        <a href="#routes" class="hover:text-amber transition-colors">Routes</a>
+        <a href="#qr-guide" class="hover:text-amber transition-colors">QR Card</a>
+        <a href="#announcements" class="hover:text-amber transition-colors">Announcements</a>
+        <a href="#faq" class="hover:text-amber transition-colors">FAQ</a>
+      </nav>
+
+      <div class="flex items-center gap-3">
+        <div class="hidden sm:flex items-center gap-1.5 text-xs font-mono text-mist/70" id="clock" aria-live="off"></div>
+        <button id="menuBtn" class="md:hidden p-2 rounded hover:bg-white/10" aria-expanded="false" aria-controls="mobileMenu" aria-label="Toggle menu">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <nav id="mobileMenu" class="md:hidden hidden pb-4 flex flex-col gap-3 text-sm font-medium" aria-label="Mobile">
+      <a href="#live-status" class="hover:text-amber">Live Status</a>
+      <a href="#live-map" class="hover:text-amber">Live Map</a>
+      <a href="#routes" class="hover:text-amber">Routes</a>
+      <a href="#qr-guide" class="hover:text-amber">QR Card</a>
+      <a href="#announcements" class="hover:text-amber">Announcements</a>
+      <a href="#faq" class="hover:text-amber">FAQ</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- ============ HERO — DEPARTURE BOARD ============ -->
+  <section id="top" class="relative bg-signal text-mist overflow-hidden">
+    <div class="absolute inset-0 livery-stripe pointer-events-none"></div>
+    <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-14 grid grid-cols-1 lg:grid-cols-5 gap-10 items-start">
+
+      <!-- left: headline + search + snapshot -->
+      <div class="lg:col-span-3">
+        <div class="flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-go mb-4">
+          <span class="w-2 h-2 rounded-full bg-go pulse-dot"></span>
+          Live network feed connected
+        </div>
+
+        <h1 class="font-signage font-700 text-4xl sm:text-5xl lg:text-6xl leading-[1.05] max-w-xl">
+          Where's my bus,<br class="hidden sm:block"> right now?
+        </h1>
+        <p class="mt-4 max-w-lg text-mist/70 text-base sm:text-lg">
+          Real-time arrivals, seat counts and route info — no account, no sign-in. Just check the board and go.
+        </p>
+
+        <form class="mt-7 flex flex-col sm:flex-row gap-3 max-w-lg" role="search" aria-label="Search routes or stops" onsubmit="return false;">
+          <label for="stopSearch" class="sr-only">Search by route number or stop name</label>
+          <input id="stopSearch" type="text" placeholder="Search a route (e.g. R12) or stop name…"
+            class="flex-1 rounded-lg bg-white/5 border border-white/15 px-4 py-3 text-sm placeholder:text-mist/40 focus:bg-white/10 outline-none" />
+          <button type="submit" class="rounded-lg bg-amber text-ink font-signage font-700 px-6 py-3 hover:brightness-110 transition">
+            Find bus
+          </button>
+        </form>
+
+        <!-- route snapshot -->
+        <dl class="mt-10 grid grid-cols-3 gap-4 max-w-md">
+          <div>
+            <dt class="text-[11px] uppercase tracking-widest text-mist/50">Route stops</dt>
+            <dd class="font-data text-2xl sm:text-3xl text-amber">18</dd>
+          </div>
+          <div>
+            <dt class="text-[11px] uppercase tracking-widest text-mist/50">Capacity</dt>
+            <dd class="font-data text-2xl sm:text-3xl text-amber">45</dd>
+          </div>
+          <div>
+            <dt class="text-[11px] uppercase tracking-widest text-mist/50">Frequency</dt>
+            <dd class="font-data text-2xl sm:text-3xl text-amber">8m</dd>
+          </div>
+        </dl>
+      </div>
+
+      <!-- right: split-flap departure board -->
+      <div class="lg:col-span-2 w-full">
+        <div class="rounded-2xl border border-white/10 bg-black/40 p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-5">
+            <span class="text-[10px] font-mono uppercase tracking-widest text-mist/50">Departure board</span>
+            <span class="roundel w-8 h-8 bg-amber text-ink text-xs" id="heroRoundel">R12</span>
+          </div>
+
+          <p class="text-[10px] font-mono uppercase tracking-widest text-mist/40 mb-1.5">Status</p>
+          <div class="flap-board flap-lg mb-5" id="heroFlapStatus" aria-live="polite"></div>
+
+          <p class="text-[10px] font-mono uppercase tracking-widest text-mist/40 mb-1.5">Minutes to arrival</p>
+          <div class="flap-board flap-lg" id="heroFlapEta" aria-live="polite"></div>
+
+          <div class="mt-6 pt-5 border-t border-dashed border-white/15 flex items-center justify-between text-xs font-mono text-mist/50">
+            <span>Bus R12 · Downtown Terminal</span>
+            <span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-go pulse-dot"></span>Supabase Realtime</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ LIVE BUS STATUS ============ -->
+  <section id="live-status" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+    <div class="flex items-end justify-between flex-wrap gap-3 mb-8">
+      <div>
+        <p class="text-xs font-mono uppercase tracking-widest text-amber-dim mb-1">[ Live bus status ]</p>
+        <h2 class="font-signage font-700 text-3xl text-ink">On the road right now</h2>
+      </div>
+      <div class="flex items-center gap-2 text-xs font-mono text-signal/60">
+        <span class="w-2 h-2 rounded-full bg-go pulse-dot"></span>
+        Updated via Supabase Realtime · <span id="lastSync">just now</span>
+      </div>
+    </div>
+
+    <div id="busGrid" class="grid grid-cols-1 max-w-md">
+      <!-- Bus card injected by JS -->
+    </div>
+  </section>
+
+  <!-- ============ LIVE MAP ============ -->
+  <section id="live-map" class="bg-platform text-mist">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+      <p class="text-xs font-mono uppercase tracking-widest text-amber-dim mb-1">[ Live map ]</p>
+      <h2 class="font-signage font-700 text-3xl mb-8">Track the bus on route</h2>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- map canvas -->
+        <div class="lg:col-span-2 relative rounded-xl border border-white/10 bg-signal overflow-hidden aspect-[4/3] sm:aspect-[16/9]">
+          <div class="absolute inset-0 map-grid opacity-50"></div>
+          <svg class="absolute inset-0 w-full h-full" viewBox="0 0 400 240" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M20,200 C100,120 140,180 220,60 S 340,40 380,20" stroke="#FF6A1A" stroke-width="2" fill="none" opacity="0.5"/>
+          </svg>
+          <div class="marker-drift absolute" style="top:28%; left:22%;">
+            <div class="relative">
+              <span class="roundel w-8 h-8 bg-amber text-ink text-xs ring-4 ring-amber/20">R12</span>
+            </div>
+          </div>
+          <p class="absolute bottom-2 left-2 text-[10px] font-mono text-mist/40">Map is illustrative — connect a tiles provider (Mapbox/Leaflet) for production.</p>
+        </div>
+
+        <!-- stop / ETA sidebar -->
+        <div class="rounded-xl border border-white/10 bg-signal p-5">
+          <h3 class="font-signage font-700 text-lg mb-1">Downtown Terminal</h3>
+          <p class="text-xs text-mist/50 mb-4">Next arrival at this stop</p>
+          <ul class="divide-y divide-white/10" id="stopEtaList">
+            <!-- injected -->
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ROUTE INFORMATION ============ -->
+  <section id="routes" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+    <p class="text-xs font-mono uppercase tracking-widest text-amber-dim mb-1">[ Route information ]</p>
+    <h2 class="font-signage font-700 text-3xl text-ink mb-8">Every route, at a glance</h2>
+
+    <div class="overflow-x-auto rounded-xl border border-signal/10">
+      <table class="w-full text-sm">
+        <thead class="bg-signal text-mist/70 text-left">
+          <tr>
+            <th scope="col" class="px-4 py-3 font-signage font-600 tracking-wide">Route</th>
+            <th scope="col" class="px-4 py-3 font-signage font-600 tracking-wide">Terminals</th>
+            <th scope="col" class="px-4 py-3 font-signage font-600 tracking-wide">Frequency</th>
+            <th scope="col" class="px-4 py-3 font-signage font-600 tracking-wide hidden sm:table-cell">First / Last</th>
+            <th scope="col" class="px-4 py-3 font-signage font-600 tracking-wide">Status</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-signal/10 bg-white" id="routeTable">
+          <!-- injected -->
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ QR CARD GUIDE ============ -->
+  <section id="qr-guide" class="bg-mist">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+      <p class="text-xs font-mono uppercase tracking-widest text-amber-dim mb-1">[ QR card guide ]</p>
+      <h2 class="font-signage font-700 text-3xl text-ink mb-2">Ride with your QR card</h2>
+      <p class="text-signal/60 max-w-xl mb-10">No account needed to check the dashboard — but your QR fare card makes boarding instant. Here's how it works.</p>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-6">
+        <article class="ticket-pass">
+          <div class="ticket-stub"><span>STEP 01</span></div>
+          <div class="p-6">
+            <h3 class="font-signage font-700 text-xl mb-2">Register your card</h3>
+            <div class="border-t border-dashed border-signal/15 my-2 w-8"></div>
+            <p class="text-sm text-signal/60">Pick up a CommutAI QR card at any terminal booth or partner kiosk. Tap "Activate" on the sleeve and scan the printed code to link it — no personal login required.</p>
+          </div>
+        </article>
+        <article class="ticket-pass">
+          <div class="ticket-stub"><span>STEP 02</span></div>
+          <div class="p-6">
+            <h3 class="font-signage font-700 text-xl mb-2">Top up your balance</h3>
+            <div class="border-t border-dashed border-signal/15 my-2 w-8"></div>
+            <p class="text-sm text-signal/60">Add fare credit at terminal kiosks, partner convenience stores, or cash top-up machines on major routes. Your balance updates within seconds.</p>
+          </div>
+        </article>
+        <article class="ticket-pass">
+          <div class="ticket-stub"><span>STEP 03</span></div>
+          <div class="p-6">
+            <h3 class="font-signage font-700 text-xl mb-2">Tap to board</h3>
+            <div class="border-t border-dashed border-signal/15 my-2 w-8"></div>
+            <p class="text-sm text-signal/60">Scan your QR card at the reader by the front door when boarding. A green check and beep confirms your fare — the driver never sees your balance.</p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ANNOUNCEMENTS ============ -->
+  <section id="announcements" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+    <p class="text-xs font-mono uppercase tracking-widest text-amber-dim mb-1">[ Announcements ]</p>
+    <h2 class="font-signage font-700 text-3xl text-ink mb-6">Service notices</h2>
+
+    <div class="flex flex-wrap gap-2 mb-6" role="tablist" aria-label="Filter announcements">
+      <button data-filter="all" class="ann-tab px-4 py-1.5 rounded-full text-sm font-medium bg-signal text-mist" role="tab" aria-selected="true">All</button>
+      <button data-filter="maintenance" class="ann-tab px-4 py-1.5 rounded-full text-sm font-medium bg-white border border-signal/15 text-signal/70" role="tab" aria-selected="false">Maintenance</button>
+      <button data-filter="holiday" class="ann-tab px-4 py-1.5 rounded-full text-sm font-medium bg-white border border-signal/15 text-signal/70" role="tab" aria-selected="false">Holiday schedules</button>
+      <button data-filter="emergency" class="ann-tab px-4 py-1.5 rounded-full text-sm font-medium bg-white border border-signal/15 text-signal/70" role="tab" aria-selected="false">Emergency</button>
+    </div>
+
+    <ul id="annList" class="space-y-3">
+      <!-- injected -->
+    </ul>
+  </section>
+
+  <!-- ============ FAQ ============ -->
+  <section id="faq" class="bg-mist">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+      <p class="text-xs font-mono uppercase tracking-widest text-amber-dim mb-1">[ FAQ ]</p>
+      <h2 class="font-signage font-700 text-3xl text-ink mb-8">Common questions</h2>
+
+      <div class="space-y-3" id="faqList">
+        <details class="bg-white rounded-xl border border-signal/10 p-5">
+          <summary class="flex items-center justify-between font-signage font-600 text-lg text-ink">
+            <span><span class="font-data text-amber-dim text-sm mr-2">Q.</span>Do I need to create an account to use this dashboard?</span>
+            <svg class="chev w-5 h-5 text-signal/50 transition-transform shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+          </summary>
+          <p class="mt-3 text-sm text-signal/70 pl-6">No. Live bus status, maps, routes and announcements are open to everyone. An account is only useful if you want to save favorite stops.</p>
+        </details>
+
+        <details class="bg-white rounded-xl border border-signal/10 p-5">
+          <summary class="flex items-center justify-between font-signage font-600 text-lg text-ink">
+            <span><span class="font-data text-amber-dim text-sm mr-2">Q.</span>How accurate is the live ETA?</span>
+            <svg class="chev w-5 h-5 text-signal/50 transition-transform shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+          </summary>
+          <p class="mt-3 text-sm text-signal/70 pl-6">ETAs are generated from live GPS pushed by the bus every few seconds through Supabase Realtime, adjusted for current traffic. Expect accuracy within 1–2 minutes under normal conditions.</p>
+        </details>
+
+        <details class="bg-white rounded-xl border border-signal/10 p-5">
+          <summary class="flex items-center justify-between font-signage font-600 text-lg text-ink">
+            <span><span class="font-data text-amber-dim text-sm mr-2">Q.</span>What happens to my QR card balance if I lose the card?</span>
+            <svg class="chev w-5 h-5 text-signal/50 transition-transform shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+          </summary>
+          <p class="mt-3 text-sm text-signal/70 pl-6">Visit any terminal booth with your card's serial number (printed on the sleeve) to freeze the balance and issue a replacement.</p>
+        </details>
+
+        <details class="bg-white rounded-xl border border-signal/10 p-5">
+          <summary class="flex items-center justify-between font-signage font-600 text-lg text-ink">
+            <span><span class="font-data text-amber-dim text-sm mr-2">Q.</span>Why does the bus show "Standing room only"?</span>
+            <svg class="chev w-5 h-5 text-signal/50 transition-transform shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+          </summary>
+          <p class="mt-3 text-sm text-signal/70 pl-6">Seat sensors report zero free seats but the bus hasn't reached full standing capacity yet, so it can still board passengers.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ============ FOOTER ============ -->
+<footer class="bg-signal text-mist/60">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <div class="barcode text-mist mb-4" aria-hidden="true"></div>
+    <div class="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
+      <p class="font-mono">© 2026 CommutAI · Public dashboard · No login required</p>
+      <div class="flex gap-5">
+        <a href="#top" class="hover:text-amber">Back to top</a>
+        <a href="#faq" class="hover:text-amber">Help</a>
+        <a href="#announcements" class="hover:text-amber">Service status</a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+
+<script src="js/app.js"></script>
+</body>
+</html>

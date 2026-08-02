@@ -1,0 +1,131 @@
+    html { scroll-behavior: smooth; }
+    body { font-family: 'Inter', sans-serif; }
+    .font-signage { font-family: 'Rajdhani', sans-serif; letter-spacing: 0.02em; }
+    .font-data { font-family: 'JetBrains Mono', monospace; }
+
+    /* ---------- Signature motif: split-flap (Solari) departure board ---------- */
+    .flap-board { display: flex; gap: 4px; }
+    .flap-cell {
+      position: relative;
+      min-width: 1.9rem; height: 2.6rem;
+      background: linear-gradient(180deg, #262a32 0%, #15171c 100%);
+      border-radius: 4px;
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden;
+      box-shadow: 0 1px 0 rgba(255,255,255,0.07) inset, 0 -1px 0 rgba(0,0,0,0.6) inset;
+      perspective: 80px;
+    }
+    .flap-cell::after {
+      content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 2px;
+      background: rgba(0,0,0,0.55); transform: translateY(-1px); z-index: 2;
+    }
+    .flap-char {
+      font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 1.1rem;
+      color: #FF7A2E; line-height: 1; display: inline-block; backface-visibility: hidden;
+    }
+    .flap-lg .flap-cell { min-width: 2.7rem; height: 3.7rem; border-radius: 6px; }
+    .flap-lg .flap-char { font-size: 1.85rem; }
+
+    @keyframes flapFlip {
+      0%   { transform: rotateX(0deg);   opacity: 1; }
+      48%  { transform: rotateX(-92deg); opacity: 0.35; }
+      52%  { transform: rotateX(92deg);  opacity: 0.35; }
+      100% { transform: rotateX(0deg);   opacity: 1; }
+    }
+    .flap-anim { animation: flapFlip 0.55s ease-in-out; }
+
+    /* ---------- Route roundel (transit-line badge) ---------- */
+    .roundel {
+      display: inline-flex; align-items: center; justify-content: center;
+      border-radius: 9999px; font-family: 'Rajdhani', sans-serif; font-weight: 700;
+      flex-shrink: 0; line-height: 1;
+    }
+
+    /* ---------- Boarding-pass ticket (QR guide) ---------- */
+    .ticket-pass {
+      display: flex; background: #fff; border-radius: 16px; overflow: hidden;
+      box-shadow: 0 1px 3px rgba(15,27,45,0.08);
+    }
+    .ticket-stub {
+      width: 60px; flex-shrink: 0; background: #0F1B2D; color: #EEF1F0; position: relative;
+      display: flex; align-items: center; justify-content: center;
+      border-right: 2px dashed rgba(255,255,255,0.25);
+    }
+    .ticket-stub::before, .ticket-stub::after {
+      content: ''; position: absolute; width: 16px; height: 16px; background: #EEF1F0;
+      border-radius: 50%; left: 50%; transform: translateX(-50%); z-index: 2;
+    }
+    .ticket-stub::before { top: -8px; }
+    .ticket-stub::after  { bottom: -8px; }
+    .ticket-stub span {
+      writing-mode: vertical-rl; transform: rotate(180deg);
+      font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; letter-spacing: 0.18em;
+    }
+
+    /* ---------- Livery stripe backdrop (hero) ---------- */
+    .livery-stripe {
+      background-image: repeating-linear-gradient(135deg, rgba(255,106,26,0.07) 0 14px, transparent 14px 30px);
+    }
+
+    /* ---------- Decorative barcode (footer) ---------- */
+    .barcode {
+      height: 22px; opacity: 0.55;
+      background-image: repeating-linear-gradient(90deg,
+        currentColor 0 2px, transparent 2px 4px,
+        currentColor 4px 5px, transparent 5px 9px,
+        currentColor 9px 11px, transparent 11px 14px,
+        currentColor 14px 15px, transparent 15px 19px);
+    }
+
+    /* Live dot pulse */
+    @keyframes dot-pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(51,209,122,0.55); }
+      50%      { box-shadow: 0 0 0 6px rgba(51,209,122,0); }
+    }
+    .pulse-dot { animation: dot-pulse 1.8s ease-in-out infinite; }
+
+    @keyframes led-pulse {
+      0%   { opacity: 0.3; }
+      50%  { opacity: 1; }
+      100% { opacity: 1; }
+    }
+    .flash-update { animation: led-pulse 0.6s ease-out; }
+
+    /* Map marker drift */
+    @keyframes drift {
+      0%   { transform: translate(0,0); }
+      25%  { transform: translate(6px,-4px); }
+      50%  { transform: translate(2px,5px); }
+      75%  { transform: translate(-5px,-2px); }
+      100% { transform: translate(0,0); }
+    }
+    .marker-drift { animation: drift 7s ease-in-out infinite; }
+
+    .map-grid {
+      background-image:
+        linear-gradient(rgba(255,255,255,0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.06) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+
+    /* Accessible focus ring */
+    a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible {
+      outline: 2px solid #FF6A1A;
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
+
+    .skip-link {
+      position: absolute; left: -9999px; top: 0; z-index: 100;
+      background: #FF6A1A; color: #0B1220; padding: 0.75rem 1rem; font-weight: 600;
+    }
+    .skip-link:focus { left: 1rem; top: 1rem; }
+
+    details > summary { list-style: none; cursor: pointer; }
+    details > summary::-webkit-details-marker { display: none; }
+    details[open] .chev { transform: rotate(180deg); }
+
+    @media (prefers-reduced-motion: reduce) {
+      .marker-drift, .pulse-dot, .flash-update, .flap-anim { animation: none !important; }
+      html { scroll-behavior: auto; }
+    }
