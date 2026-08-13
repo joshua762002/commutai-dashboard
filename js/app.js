@@ -1,30 +1,18 @@
   /* ============================================================
-     1) STATIC DEMO DATA (would normally come from Supabase tables)
+     1) DATABASE INTEGRATION (using CommutAI database schema)
      ============================================================ */
+  import { initDatabase, fetchActiveBuses, fetchEmergencyAlerts, fetchNotifications, fetchRoutesForDashboard, setupRealtimeSubscriptions } from './database.js';
+
   const routeColors = { R12: 'bg-amber text-ink', R04: 'bg-go text-ink', R21: 'bg-amber text-ink', R07: 'bg-alert text-white' };
 
-  let buses = [
-    { id: 'R12', driver: 'M. Alvarez', location: 'Rizal Ave & 5th', eta: 4, available: 9, standing: 6, capacity: 45, status: 'On time' },
-  ];
+  let buses = [];
+  let routes = [];
+  let announcements = [];
+  let usingLiveDatabase = false;
 
-  const routes = [
-    { id: 'R12', terminals: 'Downtown ⇄ Riverside', freq: 'Every 8–10 min', hours: '5:00 AM – 11:00 PM', status: 'Normal' },
-    { id: 'R04', terminals: 'North Terminal ⇄ University Gate', freq: 'Every 12 min', hours: '5:30 AM – 10:30 PM', status: 'Normal' },
-    { id: 'R21', terminals: 'Marketplace Loop', freq: 'Every 6 min', hours: '6:00 AM – 11:30 PM', status: 'Normal' },
-    { id: 'R07', terminals: 'Overpass ⇄ Industrial Park', freq: 'Every 15 min', hours: '5:00 AM – 9:00 PM', status: 'Delayed' },
-    { id: 'R33', terminals: 'University Gate ⇄ Downtown', freq: 'Every 10 min', hours: '6:00 AM – 10:00 PM', status: 'Normal' },
-  ];
-
-  const stopEtas = [
-    { route: 'R12', eta: 4 },
-  ];
-
-  let announcements = [
-    { type: 'maintenance', title: 'Overpass Junction bridge works', body: 'Expect 10–15 min delays on Route R07 nightly from 10 PM–4 AM through the 8th.', time: '2h ago' },
-    { type: 'holiday', title: 'Holiday schedule — National Day', body: 'All routes run on a reduced Sunday schedule. Last trips depart 9:00 PM.', time: '1d ago' },
-    { type: 'emergency', title: 'Flooding on Riverside Dock road', body: 'Route R09 temporarily rerouted via Market St. until conditions clear.', time: '20m ago' },
-    { type: 'maintenance', title: 'Fleet AC servicing', body: 'Buses R33 and R04 may run without AC on Tuesday during scheduled servicing.', time: '5h ago' },
-  ];
+  let routes = [];
+  let stopEtas = [];
+  let announcements = [];
 
   /* ============================================================
      2) SPLIT-FLAP BOARD ENGINE
@@ -152,6 +140,8 @@
 
   function renderRoutes() {
     const body = document.getElementById('routeTable');
+    if (!body) return;
+    
     body.innerHTML = routes.map(r => `
       <tr class="hover:bg-mist/60">
         <td class="px-4 py-3"><span class="roundel w-9 h-9 ${routeColors[r.id] || 'bg-signal text-mist'} text-xs">${r.id}</span></td>
@@ -191,50 +181,154 @@
   }
 
   /* ============================================================
-     4) SUPABASE REALTIME WIRING
-     Replace the URL / anon key below with your project's values.
-     Expected tables: "buses" (id, driver, location, eta, available,
-     standing, capacity, status) and "announcements"
-     (type, title, body, created_at).
+     4) DATABASE CONNECTION & REALTIME
      ============================================================ */
-  const SUPABASE_URL = 'https://YOUR-PROJECT.supabase.co';
-  const SUPABASE_ANON_KEY = 'YOUR-PUBLIC-ANON-KEY';
-
-  let usingLiveSupabase = false;
-
-  function connectSupabaseRealtime() {
+  async function connectToDatabase() {
     try {
-      if (!window.supabase || SUPABASE_URL.includes('YOUR-PROJECT')) {
-        throw new Error('Supabase not configured — using simulated live data for this sample.');
+      const connected = await initDatabase();
+      
+      if (connected) {
+        // Load initial data
+        buses = await fetchActiveBuses();
+        routes = await fetchRoutesForDashboard();
+        announcements = [
+          ...(await fetchEmergencyAlerts()),
+          ...(await fetchNotifications())
+        ];
+        
+        // Setup realtime subscriptions
+        setupRealtimeSubscriptions({
+          onBusesChange: async (payload) => {
+            await handleBusUpdate(payload);
+          },
+          onTripsChange: async (payload) => {
+            await handleTripUpdate(payload);
+          },
+          onPassengerCountsChange: async (payload) => {
+            await handlePassengerCountUpdate(payload);
+          },
+          onEmergencyAlert: async (payload) => {
+            const alert = await fetchEmergencyAlerts();
+            announcements = [alert[0], ...announcements.filter(a => a.type !== 'emergency').slice(0, 9)];
+            renderAnnouncements(currentFilter);
+          },
+          onNotification: async (payload) => {
+            const notification = await fetchNotifications();
+            announcements = [notification[0], ...announcements.filter(a => a.type !== 'info').slice(0, 9)];
+            renderAnnouncements(currentFilter);
+          }
+        });
+
+        usingLiveDatabase = true;
+        console.info('Connected to CommutAI database with realtime updates.');
+        
+        // Initial render
+        renderBuses();
+        renderRoutes();
+        if (buses.length > 0) {
+          initHeroBoard(buses[0]);
+        }
+        renderAnnouncements();
+        
+      } else {
+        console.info('Database not available — using simulated live data.');
+        loadFallbackData();
+        startSimulatedRealtime();
       }
-      const client = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-      client
-        .channel('public:buses')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'buses' }, (payload) => {
-          const updated = payload.new;
-          const idx = buses.findIndex(b => b.id === updated.id);
-          if (idx > -1) buses[idx] = { ...buses[idx], ...updated }; else buses.push(updated);
-          const b = buses.find(x => x.id === updated.id);
-          updateBusLive(b);
-          updateHeroBoard(buses[0]);
-          flashSync();
-        })
-        .subscribe();
-
-      client
-        .channel('public:announcements')
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'announcements' }, (payload) => {
-          announcements.unshift(payload.new);
-          renderAnnouncements(currentFilter);
-        })
-        .subscribe();
-
-      usingLiveSupabase = true;
-      console.info('Connected to Supabase Realtime.');
     } catch (err) {
-      console.info(err.message);
+      console.error('Database connection error:', err);
+      loadFallbackData();
       startSimulatedRealtime();
+    }
+  }
+
+  async function handleBusUpdate(payload) {
+    const updated = payload.new;
+    const idx = buses.findIndex(b => b.id === updated.id);
+    
+    if (idx > -1) {
+      buses[idx] = { ...buses[idx], ...updated };
+    } else {
+      buses.push(updated);
+    }
+    
+    const b = buses.find(x => x.id === updated.id);
+    updateBusLive(b);
+    if (buses.length > 0) {
+      updateHeroBoard(buses[0]);
+    }
+    flashSync();
+  }
+
+  async function handleTripUpdate(payload) {
+    // When trip data changes, update the associated bus information
+    const updatedTrip = payload.new;
+    const bus = buses.find(b => b.tripId === updatedTrip.id);
+    
+    if (bus) {
+      // Update GPS position if available
+      if (updatedTrip.current_lat && updatedTrip.current_lng) {
+        bus.gpsPosition = {
+          lat: updatedTrip.current_lat,
+          lng: updatedTrip.current_lng,
+          updatedAt: updatedTrip.gps_updated_at
+        };
+        bus.location = 'GPS Updated';
+      }
+      
+      updateBusLive(bus);
+      flashSync();
+    }
+  }
+
+  async function handlePassengerCountUpdate(payload) {
+    const updatedCount = payload.new;
+    const bus = buses.find(b => b.tripId === updatedCount.trip_id);
+    
+    if (bus) {
+      // Update passenger counts - available seats are total capacity minus current count
+      bus.available = Math.max(0, bus.capacity - updatedCount.count);
+      // Standing passengers are those beyond seated capacity (assuming 70% seated)
+      const seatedCapacity = Math.floor(bus.capacity * 0.7);
+      bus.standing = Math.max(0, updatedCount.count - seatedCapacity);
+      
+      updateBusLive(bus);
+      flashSync();
+    }
+  }
+
+  function loadFallbackData() {
+    // Fallback data when database is not available
+    buses = [
+      { id: 'R12', driver: 'M. Alvarez', location: 'Rizal Ave & 5th', eta: 4, available: 9, standing: 6, capacity: 45, seat_capacity: 45, status: 'On time', tripId: null },
+    ];
+    
+    routes = [
+      { id: 'R12', terminals: 'Downtown ⇄ Riverside', freq: 'Every 8–10 min', hours: '5:00 AM – 11:00 PM', status: 'Normal' },
+      { id: 'R04', terminals: 'North Terminal ⇄ University Gate', freq: 'Every 12 min', hours: '5:30 AM – 10:30 PM', status: 'Normal' },
+      { id: 'R21', terminals: 'Marketplace Loop', freq: 'Every 6 min', hours: '6:00 AM – 11:30 PM', status: 'Normal' },
+      { id: 'R07', terminals: 'Overpass ⇄ Industrial Park', freq: 'Every 15 min', hours: '5:00 AM – 9:00 PM', status: 'Delayed' },
+      { id: 'R33', terminals: 'University Gate ⇄ Downtown', freq: 'Every 10 min', hours: '6:00 AM – 10:00 PM', status: 'Normal' },
+    ];
+
+    stopEtas = [
+      { route: 'R12', eta: 4 },
+    ];
+
+    announcements = [
+      { type: 'maintenance', title: 'Overpass Junction bridge works', body: 'Expect 10–15 min delays on Route R07 nightly from 10 PM–4 AM through the 8th.', time: '2h ago' },
+      { type: 'holiday', title: 'Holiday schedule — National Day', body: 'All routes run on a reduced Sunday schedule. Last trips depart 9:00 PM.', time: '1d ago' },
+      { type: 'emergency', title: 'Flooding on Riverside Dock road', body: 'Route R09 temporarily rerouted via Market St. until conditions clear.', time: '20m ago' },
+      { type: 'maintenance', title: 'Fleet AC servicing', body: 'Buses R33 and R04 may run without AC on Tuesday during scheduled servicing.', time: '5h ago' },
+    ];
+    
+    // Render fallback data
+    renderBuses();
+    renderRoutes();
+    renderStopEtas();
+    renderAnnouncements();
+    if (buses.length > 0) {
+      initHeroBoard(buses[0]);
     }
   }
 
@@ -290,11 +384,9 @@
   /* ============================================================
      6) INIT
      ============================================================ */
-  renderBuses();
-  initHeroBoard(buses[0]);
-  renderStopEtas();
-  renderRoutes();
-  renderAnnouncements();
+  // Initialize database connection and load data
+  connectToDatabase();
+  
+  // Start clock
   updateClock();
   setInterval(updateClock, 30000);
-  connectSupabaseRealtime();
