@@ -8,11 +8,8 @@
   let buses = [];
   let routes = [];
   let announcements = [];
-  let usingLiveDatabase = false;
-
-  let routes = [];
   let stopEtas = [];
-  let announcements = [];
+  let usingLiveDatabase = false;
 
   /* ============================================================
      2) SPLIT-FLAP BOARD ENGINE

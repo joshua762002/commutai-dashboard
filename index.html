@@ -14,7 +14,11 @@
 <!-- TailwindCSS -->
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="js/tailwind.config.js"></script>
- 
+
+<!-- Leaflet (Live Map section) -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+
 <!-- Supabase JS client (for realtime bus/seat/announcement updates) -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
@@ -28,6 +32,27 @@
 
 <!-- Main app -->
 <script type="module" src="js/app.js"></script>
+
+<style>
+  /* Leaflet theming to match the signal/mist/amber token system */
+  #liveMap { position:absolute; inset:0; width:100%; height:100%; filter:saturate(0.85) brightness(0.95); }
+  #liveMap .leaflet-tile-pane { opacity:0.9; }
+  #liveMap .leaflet-control-attribution {
+    background:rgba(11,14,17,0.7) !important;
+    color:#C9D1D9 !important;
+    font-size:9px !important;
+  }
+  #liveMap .leaflet-control-attribution a { color:#C9D1D9 !important; }
+  #liveMap .leaflet-control-zoom a {
+    background:#0B0E11 !important;
+    color:#C9D1D9 !important;
+    border-color:rgba(255,255,255,0.08) !important;
+  }
+  .map-roundel {
+    display:flex; align-items:center; justify-content:center;
+    border-radius:9999px; font-family:'Rajdhani', sans-serif; font-weight:700;
+  }
+</style>
 </head>
 
 <body class="bg-paper text-ink font-body antialiased">
@@ -40,6 +65,7 @@
     <div class="flex items-center justify-between h-16">
       <a href="#top" class="flex items-center gap-2.5 font-signage font-700 text-xl">
         <img src="images/logo2.png.png" alt="CommutAI Logo" class="w-45 h-40 object-contain">
+      </a>
 
       <nav class="hidden md:flex items-center gap-7 text-sm font-medium" aria-label="Primary">
         <a href="#live-status" class="hover:text-amber transition-colors">Live Status</a>
@@ -168,16 +194,8 @@
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <!-- map canvas -->
         <div class="lg:col-span-2 relative rounded-xl border border-white/10 bg-signal overflow-hidden aspect-[4/3] sm:aspect-[16/9]">
-          <div class="absolute inset-0 map-grid opacity-50"></div>
-          <svg class="absolute inset-0 w-full h-full" viewBox="0 0 400 240" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M20,200 C100,120 140,180 220,60 S 340,40 380,20" stroke="#FF6A1A" stroke-width="2" fill="none" opacity="0.5"/>
-          </svg>
-          <div class="marker-drift absolute" style="top:28%; left:22%;">
-            <div class="relative">
-              <span class="roundel w-8 h-8 bg-amber text-ink text-xs ring-4 ring-amber/20">R12</span>
-            </div>
-          </div>
-          <p class="absolute bottom-2 left-2 text-[10px] font-mono text-mist/40">Map is illustrative — connect a tiles provider (Mapbox/Leaflet) for production.</p>
+          <div id="liveMap" role="img" aria-label="Map showing route R12 between Manolo Fortich and Cagayan de Oro"></div>
+          <p class="absolute bottom-2 left-2 z-[1000] text-[10px] font-mono text-mist/40 pointer-events-none">Manolo Fortich → Cagayan de Oro · Tiles © CARTO / OpenStreetMap</p>
         </div>
 
         <!-- stop / ETA sidebar -->
@@ -326,6 +344,118 @@
     </div>
   </div>
 </footer>
+
+<!-- ============ LIVE MAP INIT ============ -->
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    const origin = [8.3676553, 124.8655894];      // Manolo Fortich Terminal
+    const destination = [8.4802854, 124.6497534]; // Cagayan de Oro Downtown Terminal
+
+    const map = L.map('liveMap', {
+      zoomControl: true,
+      attributionControl: true,
+      scrollWheelZoom: false
+    }).setView([8.42, 124.757], 11);
+
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; OpenStreetMap &copy; CARTO',
+      subdomains: 'abcd',
+      maxZoom: 19
+    }).addTo(map);
+
+    const barangayLabels = [
+      'San Miguel Barangay',
+      'Alae Barangay',
+      'Balubal Barangay',
+      'Puerto Barangay',
+      'Gusa Barangay'
+    ];
+
+    function roundelIcon(label, filled) {
+      const bg = filled ? '#FFB020' : 'transparent';
+      const fg = filled ? '#0B0E11' : '#FF6A1A';
+      const border = filled ? '2px solid rgba(255,255,255,0.4)' : '2px solid #FF6A1A';
+      return L.divIcon({
+        className: '',
+        html: `<div class="map-roundel" style="width:32px;height:32px;background:${bg};color:${fg};border:${border};font-size:11px;">${label}</div>`,
+        iconSize: [32, 32],
+        iconAnchor: [16, 16]
+      });
+    }
+
+    function stopIcon(label) {
+      return L.divIcon({
+        className: '',
+        html: `<div class="map-roundel" style="width:24px;height:24px;background:rgba(255,160,32,0.2);color:#FF6A1A;border:1px solid #FF6A1A;font-size:9px;display:flex;align-items:center;justify-content:center;">${label}</div>`,
+        iconSize: [24, 24],
+        iconAnchor: [12, 12]
+      });
+    }
+
+    L.marker(origin, { icon: roundelIcon('R12') }).addTo(map)
+      .bindPopup('<b>Manolo Fortich Terminal</b><br>Route R12 - START<br><span style="font-size:10px;">8.37°N, 124.87°E</span>');
+
+    L.marker(destination, { icon: roundelIcon('●') }).addTo(map)
+      .bindPopup('<b>Cagayan de Oro Downtown</b><br>Route R12 - END<br><span style="font-size:10px;">8.48°N, 124.65°E</span>');
+
+    const fallbackPoints = [origin, destination];
+    let routeLineOuter = L.polyline(fallbackPoints, { color: '#FF6A1A', weight: 8, opacity: 0.08 }).addTo(map);
+    let routeLineInner = L.polyline(fallbackPoints, {
+      color: '#FF6A1A', weight: 3, opacity: 0.9, dashArray: '1, 8', lineCap: 'round'
+    }).addTo(map);
+    map.fitBounds(L.latLngBounds(fallbackPoints), { padding: [30, 30] });
+
+    function nearestPointOnRoute(routePoints, target) {
+      let best = routePoints[0];
+      let bestDist = Infinity;
+      for (const p of routePoints) {
+        const d = (p[0] - target[0]) ** 2 + (p[1] - target[1]) ** 2;
+        if (d < bestDist) { bestDist = d; best = p; }
+      }
+      return best;
+    }
+
+    const roughTargets = [
+      [8.3920, 124.8290], // San Miguel
+      [8.4145, 124.7940], // Alae
+      [8.4350, 124.7620], // Balubal
+      [8.4560, 124.7290], // Puerto
+      [8.4760, 124.6970]  // Gusa
+    ];
+
+    const waypoints = `${origin[1]},${origin[0]};${destination[1]},${destination[0]}`;
+    const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${waypoints}?overview=full&geometries=geojson`;
+
+    fetch(osrmUrl)
+      .then(res => res.json())
+      .then(data => {
+        if (data.code !== 'Ok' || !data.routes || !data.routes[0]) return;
+
+        const roadPoints = data.routes[0].geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+
+        map.removeLayer(routeLineOuter);
+        map.removeLayer(routeLineInner);
+
+        routeLineOuter = L.polyline(roadPoints, { color: '#FF6A1A', weight: 8, opacity: 0.08 }).addTo(map);
+        routeLineInner = L.polyline(roadPoints, {
+          color: '#FF6A1A', weight: 3, opacity: 0.9, dashArray: '1, 8', lineCap: 'round'
+        }).addTo(map);
+
+        map.fitBounds(L.latLngBounds(roadPoints), { padding: [30, 30] });
+
+        roughTargets.forEach((target, idx) => {
+          const snapped = nearestPointOnRoute(roadPoints, target);
+          L.marker(snapped, { icon: stopIcon((idx + 1).toString()) }).addTo(map)
+            .bindPopup(`<b>${barangayLabels[idx]}</b><br>Stop ${idx + 1} of 5<br><span style="font-size:10px;">${snapped[0].toFixed(4)}°N, ${snapped[1].toFixed(4)}°E</span>`);
+        });
+      })
+      .catch(err => {
+        console.warn('OSRM route fetch failed, keeping fallback route:', err);
+      });
+
+    setTimeout(() => map.invalidateSize(), 200);
+  });
+</script>
 
 </body>
 </html>
