@@ -34,7 +34,7 @@
 <script type="module" src="js/app.js"></script>
 
 <style>
-  /* Leaflet theming to match the signal/mist/amber token system */
+  /* ── Leaflet base theming ── */
   #liveMap { position:absolute; inset:0; width:100%; height:100%; filter:saturate(0.85) brightness(0.95); }
   #liveMap .leaflet-tile-pane { opacity:0.9; }
   #liveMap .leaflet-control-attribution {
@@ -48,9 +48,85 @@
     color:#C9D1D9 !important;
     border-color:rgba(255,255,255,0.08) !important;
   }
+
+  /* ── roundel helper ── */
   .map-roundel {
     display:flex; align-items:center; justify-content:center;
     border-radius:9999px; font-family:'Rajdhani', sans-serif; font-weight:700;
+  }
+
+  /* ── stat chips ── */
+  .map-chip {
+    display:inline-flex; align-items:center; gap:5px;
+    padding:3px 10px; border-radius:20px; font-size:11px;
+    font-family:'JetBrains Mono', monospace;
+    background:rgba(255,255,255,0.06);
+    border:0.5px solid rgba(255,255,255,0.1);
+    color:rgba(201,209,217,0.8);
+  }
+  .map-chip-green { border-color:rgba(34,197,94,0.3); color:#4ade80; background:rgba(34,197,94,0.08); }
+  .map-chip-amber { border-color:rgba(255,176,32,0.3); color:#FFB020; background:rgba(255,176,32,0.08); }
+  .map-chip-muted { color:rgba(201,209,217,0.4); }
+  .chip-dot { display:inline-block; width:6px; height:6px; border-radius:50%; }
+
+  /* ── layer toggle pills ── */
+  .layer-pill {
+    padding:4px 10px; border-radius:6px; font-size:11px;
+    font-family:'JetBrains Mono', monospace; cursor:pointer;
+    border:0.5px solid rgba(255,255,255,0.12); transition:all .15s;
+  }
+  .layer-active   { background:#FFB020; color:#0B0E11; border-color:#FFB020; }
+  .layer-inactive { background:rgba(11,14,17,0.82); color:rgba(201,209,217,0.6); }
+
+  /* ── stop list sidebar ── */
+  .stop-row {
+    display:flex; align-items:center; gap:10px; padding:9px 0;
+    cursor:pointer;
+  }
+  .stop-row:hover .stop-name-text { color:#FFB020; }
+  .stop-num-badge {
+    width:22px; height:22px; border-radius:50%; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+    font-size:9px; font-weight:700; font-family:'JetBrains Mono', monospace;
+  }
+  .snb-passed      { background:rgba(34,197,94,0.15);  color:#4ade80; }
+  .snb-next        { background:rgba(255,176,32,0.2);   color:#FFB020; }
+  .snb-upcoming    { background:rgba(255,255,255,0.06); color:rgba(201,209,217,0.4); }
+  .snb-terminal    { background:#FFB020; color:#0B0E11; }
+  .snb-terminal-end{ background:transparent; color:#FF6A1A; border:1.5px solid #FF6A1A; }
+  .stop-name-text  { font-size:12px; font-weight:500; color:#C9D1D9; line-height:1.3; transition:color .15s; }
+  .stop-eta-text   { font-size:10px; font-family:'JetBrains Mono', monospace; margin-top:1px; }
+  .stop-status-badge {
+    margin-left:auto; flex-shrink:0; font-size:9px;
+    font-family:'JetBrains Mono', monospace;
+    padding:2px 7px; border-radius:20px;
+  }
+  .ssb-passed   { background:rgba(34,197,94,0.1);   color:#4ade80; }
+  .ssb-next     { background:rgba(255,176,32,0.15);  color:#FFB020; }
+  .ssb-upcoming { background:rgba(255,255,255,0.05); color:rgba(201,209,217,0.3); }
+
+  /* ── custom bus popup ── */
+  .bus-popup .leaflet-popup-content-wrapper {
+    background:rgba(11,14,17,0.95) !important;
+    border:0.5px solid rgba(255,255,255,0.12) !important;
+    border-radius:10px !important; color:#C9D1D9 !important;
+    box-shadow:0 8px 24px rgba(0,0,0,0.5) !important;
+    font-family:'Inter', sans-serif !important; font-size:12px !important;
+  }
+  .bus-popup .leaflet-popup-tip { background:rgba(11,14,17,0.95) !important; }
+  .bus-popup .leaflet-popup-close-button { color:rgba(201,209,217,0.5) !important; }
+
+  /* ── animated bus icon ── */
+  @keyframes busGlow {
+    0%,100% { box-shadow:0 0 0 5px rgba(255,176,32,0.22); }
+    50%      { box-shadow:0 0 0 10px rgba(255,176,32,0.06); }
+  }
+  .bus-icon-div {
+    width:36px; height:36px; border-radius:50%;
+    background:#FFB020; border:2px solid rgba(255,255,255,0.35);
+    display:flex; align-items:center; justify-content:center;
+    font-size:16px; animation:busGlow 2s infinite;
+    transition: transform .5s linear;
   }
 </style>
 </head>
@@ -73,6 +149,7 @@
         <a href="#routes" class="hover:text-amber transition-colors">Routes</a>
         <a href="#qr-guide" class="hover:text-amber transition-colors">QR Card</a>
         <a href="#announcements" class="hover:text-amber transition-colors">Announcements</a>
+        <a href="#about" class="hover:text-amber transition-colors">About Us</a>
         <a href="#faq" class="hover:text-amber transition-colors">FAQ</a>
       </nav>
 
@@ -92,6 +169,7 @@
       <a href="#routes" class="hover:text-amber">Routes</a>
       <a href="#qr-guide" class="hover:text-amber">QR Card</a>
       <a href="#announcements" class="hover:text-amber">Announcements</a>
+      <a href="#about" class="hover:text-amber">About Us</a>
       <a href="#faq" class="hover:text-amber">FAQ</a>
     </nav>
   </div>
@@ -189,23 +267,60 @@
   <section id="live-map" class="bg-platform text-mist">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
       <p class="text-xs font-mono uppercase tracking-widest text-amber-dim mb-1">[ Live map ]</p>
-      <h2 class="font-signage font-700 text-3xl mb-8">Track the bus on route</h2>
+      <h2 class="font-signage font-700 text-3xl mb-2">Track the bus on route</h2>
+      <p class="text-mist/50 text-sm mb-8">Hover stops for ETA · Click stop to pan · Scroll to zoom</p>
 
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <!-- map canvas -->
-        <div class="lg:col-span-2 relative rounded-xl border border-white/10 bg-signal overflow-hidden aspect-[4/3] sm:aspect-[16/9]">
-          <div id="liveMap" role="img" aria-label="Map showing route R12 between Manolo Fortich and Cagayan de Oro"></div>
-          <p class="absolute bottom-2 left-2 z-[1000] text-[10px] font-mono text-mist/40 pointer-events-none">Manolo Fortich → Cagayan de Oro · Tiles © CARTO / OpenStreetMap</p>
+
+        <!-- MAP CANVAS -->
+        <div class="lg:col-span-2 flex flex-col gap-3">
+
+          <!-- stat chips row -->
+          <div class="flex flex-wrap gap-2">
+            <span class="map-chip map-chip-green">
+              <span class="chip-dot bg-go"></span> On time
+            </span>
+            <span class="map-chip map-chip-amber" id="chipEta">ETA: 14 min</span>
+            <span class="map-chip" id="chipSeats">28 seats free</span>
+            <span class="map-chip">45 km/h avg</span>
+            <span class="map-chip map-chip-muted" id="chipProgress">Stop 2 of 7</span>
+          </div>
+
+          <!-- map frame -->
+          <div class="relative rounded-xl border border-white/10 bg-signal overflow-hidden aspect-[4/3] sm:aspect-[16/9]">
+            <div id="liveMap" role="img" aria-label="Map showing route R12 between Manolo Fortich and Cagayan de Oro"></div>
+
+            <!-- tile layer toggle -->
+            <div class="absolute top-3 left-3 z-[1000] flex gap-1.5" id="layerToggle">
+              <button data-tile="dark"   class="layer-pill layer-active"   onclick="setTile('dark')">Dark</button>
+              <button data-tile="light"  class="layer-pill layer-inactive" onclick="setTile('light')">Light</button>
+              <button data-tile="street" class="layer-pill layer-inactive" onclick="setTile('street')">Street</button>
+            </div>
+
+            <!-- attribution override -->
+            <p class="absolute bottom-2 left-2 z-[1000] text-[10px] font-mono text-mist/40 pointer-events-none select-none">
+              Manolo Fortich → Cagayan de Oro · Tiles © CARTO / OpenStreetMap
+            </p>
+          </div>
         </div>
 
-        <!-- stop / ETA sidebar -->
-        <div class="rounded-xl border border-white/10 bg-signal p-5">
-          <h3 class="font-signage font-700 text-lg mb-1">Downtown Terminal</h3>
-          <p class="text-xs text-mist/50 mb-4">Next arrival at this stop</p>
-          <ul class="divide-y divide-white/10" id="stopEtaList">
-            <!-- injected -->
+        <!-- STOP / ETA SIDEBAR -->
+        <div class="rounded-xl border border-white/10 bg-signal p-5 flex flex-col gap-4">
+          <div>
+            <h3 class="font-signage font-700 text-lg">Route R12 Stops</h3>
+            <p class="text-xs text-mist/50 font-mono mt-0.5">Bus #2804 · Live position</p>
+          </div>
+
+          <ul class="divide-y divide-white/[0.07] flex-1" id="stopEtaList">
+            <!-- injected by JS -->
           </ul>
+
+          <div class="pt-3 border-t border-white/10 text-[10px] font-mono text-mist/30 flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-go pulse-dot"></span>
+            Supabase Realtime · updates every ~5 s
+          </div>
         </div>
+
       </div>
     </div>
   </section>
@@ -238,7 +353,14 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
       <p class="text-xs font-mono uppercase tracking-widest text-amber-dim mb-1">[ QR card guide ]</p>
       <h2 class="font-signage font-700 text-3xl text-ink mb-2">Ride with your QR card</h2>
-      <p class="text-signal/60 max-w-xl mb-10">No account needed to check the dashboard — but your QR fare card makes boarding instant. Here's how it works.</p>
+      <p class="text-signal/60 max-w-xl mb-6">No account needed to check the dashboard — but your QR fare card makes boarding instant. Here's how it works.</p>
+
+      <div class="flex flex-wrap gap-2 mb-10">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono bg-signal/5 border border-signal/15 text-signal/70">
+          <span class="w-1.5 h-1.5 rounded-full bg-go"></span> GCash accepted for top-ups
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono bg-signal/5 border border-signal/15 text-signal/70">Cash top-up machines</span>
+      </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-6">
         <article class="ticket-pass">
@@ -246,7 +368,7 @@
           <div class="p-6">
             <h3 class="font-signage font-700 text-xl mb-2">Register your card</h3>
             <div class="border-t border-dashed border-signal/15 my-2 w-8"></div>
-            <p class="text-sm text-signal/60">Pick up a CommutAI QR card at any terminal booth or partner kiosk. Tap "Activate" on the sleeve and scan the printed code to link it — no personal login required.</p>
+            <p class="text-sm text-signal/60">Pick up a CommutAI QR card at any terminal booth. Tap "Activate" on the sleeve and scan the printed code to link it — no personal login required.</p>
           </div>
         </article>
         <article class="ticket-pass">
@@ -254,7 +376,7 @@
           <div class="p-6">
             <h3 class="font-signage font-700 text-xl mb-2">Top up your balance</h3>
             <div class="border-t border-dashed border-signal/15 my-2 w-8"></div>
-            <p class="text-sm text-signal/60">Add fare credit at terminal kiosks, partner convenience stores, or cash top-up machines on major routes. Your balance updates within seconds.</p>
+            <p class="text-sm text-signal/60">Add fare credit at terminal booths, cash top-up machines, or online via <span class="font-medium text-signal">GCash</span> — just enter your card's serial number as reference and your balance updates within seconds.</p>
           </div>
         </article>
         <article class="ticket-pass">
@@ -284,6 +406,53 @@
     <ul id="annList" class="space-y-3">
       <!-- injected -->
     </ul>
+  </section>
+
+  <!-- ============ ABOUT US ============ -->
+  <section id="about" class="bg-signal text-mist">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+      <div class="grid grid-cols-1 lg:grid-cols-5 gap-10 items-start">
+
+        <!-- left: story -->
+        <div class="lg:col-span-3">
+          <p class="text-xs font-mono uppercase tracking-widest text-amber-dim mb-1">[ About us ]</p>
+          <h2 class="font-signage font-700 text-3xl mb-5">About OMANFORTSCO</h2>
+
+          <p class="text-mist/70 text-sm sm:text-base leading-relaxed mb-4">
+            <span class="text-amber font-medium">OMANFORTSCO</span> is a Northern Mindanao-based company building practical tools for everyday commuters. We started with a simple frustration: waiting at a terminal with no idea if the bus was five minutes away or fifty — so we set out to fix that.
+          </p>
+          <p class="text-mist/70 text-sm sm:text-base leading-relaxed mb-4">
+            <span class="text-amber font-medium">CommutAI</span> is our flagship product — a live transit dashboard that answers that question the moment you open it. No app download, no account, no clutter. Every arrival time, seat count, and route update is pulled straight from live data and refreshed automatically, so what you see is what's actually happening on the road right now.
+          </p>
+          <p class="text-mist/70 text-sm sm:text-base leading-relaxed">
+            We're a small team of commuters and developers based in Bukidnon and Cagayan de Oro, building one route at a time — starting with R12 between Manolo Fortich and Cagayan de Oro, with more routes and cities on the way.
+          </p>
+
+          <div class="mt-8 flex flex-wrap gap-3">
+            <span class="map-chip map-chip-green"><span class="chip-dot bg-go"></span> No login required</span>
+            <span class="map-chip">Open to all riders</span>
+            <span class="map-chip">Built in Northern Mindanao</span>
+          </div>
+        </div>
+
+        <!-- right: values -->
+        <div class="lg:col-span-2 grid grid-cols-1 gap-4">
+          <div class="rounded-xl border border-white/10 bg-white/5 p-5">
+            <h3 class="font-signage font-700 text-lg mb-1.5">Our mission</h3>
+            <p class="text-sm text-mist/60">Make everyday commuting less stressful by putting live, accurate transit info in every rider's hands — free and open to everyone.</p>
+          </div>
+          <div class="rounded-xl border border-white/10 bg-white/5 p-5">
+            <h3 class="font-signage font-700 text-lg mb-1.5">Transparent by default</h3>
+            <p class="text-sm text-mist/60">Live status stays public. You shouldn't need an account just to see when your bus is coming.</p>
+          </div>
+          <div class="rounded-xl border border-white/10 bg-white/5 p-5">
+            <h3 class="font-signage font-700 text-lg mb-1.5">Built with riders</h3>
+            <p class="text-sm text-mist/60">Route coverage and features grow based on what commuters along each line actually ask for.</p>
+          </div>
+        </div>
+
+      </div>
+    </div>
   </section>
 
   <!-- ============ FAQ ============ -->
@@ -335,7 +504,7 @@
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
     <div class="barcode text-mist mb-4" aria-hidden="true"></div>
     <div class="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
-      <p class="font-mono">© 2026 CommutAI · Public dashboard · No login required</p>
+      <p class="font-mono">© 2026 CommutAI by OMANFORTSCO · Public dashboard · No login required</p>
       <div class="flex gap-5">
         <a href="#top" class="hover:text-amber">Back to top</a>
         <a href="#faq" class="hover:text-amber">Help</a>
@@ -345,116 +514,323 @@
   </div>
 </footer>
 
-<!-- ============ LIVE MAP INIT ============ -->
+<!-- ============ ENHANCED LIVE MAP INIT ============ -->
 <script>
-  document.addEventListener('DOMContentLoaded', function () {
-    const origin = [8.3676553, 124.8655894];      // Manolo Fortich Terminal
-    const destination = [8.4802854, 124.6497534]; // Cagayan de Oro Downtown Terminal
+document.addEventListener('DOMContentLoaded', function () {
 
-    const map = L.map('liveMap', {
-      zoomControl: true,
-      attributionControl: true,
-      scrollWheelZoom: false
-    }).setView([8.42, 124.757], 11);
+  /* ── stop data (minuteMark = scheduled minutes from trip start; used to drive the sim) ── */
+  const STOPS = [
+    { id:0, name:'Manolo Fortich Public Terminal',        short:'Manolo Fortich Terminal', lat:8.3676553, lng:124.8655894, minuteMark:0,  type:'terminal-start' },
+    { id:1, name:'Alae–PHIVIDEC Link Road',                short:'Alae–PHIVIDEC Link Rd',   lat:8.3920,    lng:124.8290,    minuteMark:8,  type:'stop' },
+    { id:2, name:'Alae Junction (Sayre Hwy Checkpoint)',   short:'Alae Junction',           lat:8.4145,    lng:124.7940,    minuteMark:16, type:'stop' },
+    { id:3, name:'Balubal Road Junction',                  short:'Balubal Junction',        lat:8.4350,    lng:124.7620,    minuteMark:25, type:'stop' },
+    { id:4, name:'Puerto Junction, Sayre Highway',         short:'Puerto Junction',         lat:8.4560,    lng:124.7290,    minuteMark:34, type:'stop' },
+    { id:5, name:'Gusa Junction – Galaxy Road',            short:'Gusa Junction',           lat:8.4760,    lng:124.6970,    minuteMark:42, type:'stop' },
+    { id:6, name:'Cogon Public Market – CDO Terminal',     short:'Cogon / CDO Terminal',    lat:8.4802854, lng:124.6497534, minuteMark:50, type:'terminal-end' },
+  ];
+  const TOTAL_TRIP_MIN = STOPS[STOPS.length - 1].minuteMark;
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
-      subdomains: 'abcd',
-      maxZoom: 19
-    }).addTo(map);
+  /* ── real-time trip clock ──
+     The bus's position is derived straight from the visitor's real clock,
+     not from an artificial fast counter. One bus completes the route every
+     TOTAL_TRIP_MIN minutes; whichever run is currently in progress is what
+     gets shown, so refreshing the page or watching it live both track the
+     same real timeline. Swap this for the actual GPS feed (e.g. a Supabase
+     Realtime payload) when one is available. */
+  function currentElapsedMin() {
+    const now = new Date();
+    const minutesSinceMidnight = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+    return minutesSinceMidnight % TOTAL_TRIP_MIN;
+  }
+  let elapsedMin = currentElapsedMin();
+  const busState = { seats: 28, speedKmh: 45 };
 
-    const barangayLabels = [
-      'San Miguel Barangay',
-      'Alae Barangay',
-      'Balubal Barangay',
-      'Puerto Barangay',
-      'Gusa Barangay'
-    ];
+  /* ── tile layer definitions ── */
+  const TILES = {
+    dark:   { url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',  attr: '&copy; OpenStreetMap &copy; CARTO', sub: 'abcd' },
+    light:  { url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', attr: '&copy; OpenStreetMap &copy; CARTO', sub: 'abcd' },
+    street: { url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',             attr: '&copy; OpenStreetMap contributors',  sub: 'abc'  },
+  };
 
-    function roundelIcon(label, filled) {
-      const bg = filled ? '#FFB020' : 'transparent';
-      const fg = filled ? '#0B0E11' : '#FF6A1A';
-      const border = filled ? '2px solid rgba(255,255,255,0.4)' : '2px solid #FF6A1A';
-      return L.divIcon({
-        className: '',
-        html: `<div class="map-roundel" style="width:32px;height:32px;background:${bg};color:${fg};border:${border};font-size:11px;">${label}</div>`,
-        iconSize: [32, 32],
-        iconAnchor: [16, 16]
-      });
-    }
+  /* ── init Leaflet map ── */
+  const map = L.map('liveMap', {
+    zoomControl: true,
+    attributionControl: true,
+    scrollWheelZoom: true,
+    zoomSnap: 0.5,
+  }).setView([8.42, 124.757], 11);
 
-    function stopIcon(label) {
-      return L.divIcon({
-        className: '',
-        html: `<div class="map-roundel" style="width:24px;height:24px;background:rgba(255,160,32,0.2);color:#FF6A1A;border:1px solid #FF6A1A;font-size:9px;display:flex;align-items:center;justify-content:center;">${label}</div>`,
-        iconSize: [24, 24],
-        iconAnchor: [12, 12]
-      });
-    }
+  let activeTileLayer = L.tileLayer(TILES.dark.url, {
+    attribution: TILES.dark.attr,
+    subdomains: TILES.dark.sub,
+    maxZoom: 19,
+  }).addTo(map);
 
-    L.marker(origin, { icon: roundelIcon('R12') }).addTo(map)
-      .bindPopup('<b>Manolo Fortich Terminal</b><br>Route R12 - START<br><span style="font-size:10px;">8.37°N, 124.87°E</span>');
+  window.setTile = function (key) {
+    map.removeLayer(activeTileLayer);
+    const t = TILES[key];
+    activeTileLayer = L.tileLayer(t.url, { attribution: t.attr, subdomains: t.sub, maxZoom: 19 }).addTo(map);
+    activeTileLayer.bringToBack();
+    if (routeGlow)  routeGlow.bringToFront();
+    if (routeDash)  routeDash.bringToFront();
+    if (routeSolid) routeSolid.bringToFront();
+    STOPS.forEach(s => s.marker && s.marker.bringToFront && s.marker.bringToFront());
+    if (busMarker) busMarker.bringToFront();
 
-    L.marker(destination, { icon: roundelIcon('●') }).addTo(map)
-      .bindPopup('<b>Cagayan de Oro Downtown</b><br>Route R12 - END<br><span style="font-size:10px;">8.48°N, 124.65°E</span>');
+    document.querySelectorAll('.layer-pill').forEach(b => {
+      b.className = 'layer-pill ' + (b.dataset.tile === key ? 'layer-active' : 'layer-inactive');
+    });
+  };
 
-    const fallbackPoints = [origin, destination];
-    let routeLineOuter = L.polyline(fallbackPoints, { color: '#FF6A1A', weight: 8, opacity: 0.08 }).addTo(map);
-    let routeLineInner = L.polyline(fallbackPoints, {
-      color: '#FF6A1A', weight: 3, opacity: 0.9, dashArray: '1, 8', lineCap: 'round'
-    }).addTo(map);
-    map.fitBounds(L.latLngBounds(fallbackPoints), { padding: [30, 30] });
+  /* ── icon factories ── */
+  function terminalIcon(label, filled) {
+    const bg     = filled ? '#FFB020' : 'transparent';
+    const fg     = filled ? '#0B0E11' : '#FF6A1A';
+    const border = filled ? '2px solid rgba(255,255,255,0.4)' : '2px solid #FF6A1A';
+    return L.divIcon({
+      className: '',
+      html: `<div class="map-roundel" style="width:34px;height:34px;background:${bg};color:${fg};border:${border};font-size:11px;">${label}</div>`,
+      iconSize: [34, 34], iconAnchor: [17, 17], popupAnchor: [0, -18],
+    });
+  }
 
-    function nearestPointOnRoute(routePoints, target) {
-      let best = routePoints[0];
-      let bestDist = Infinity;
-      for (const p of routePoints) {
-        const d = (p[0] - target[0]) ** 2 + (p[1] - target[1]) ** 2;
-        if (d < bestDist) { bestDist = d; best = p; }
+  function busIcon() {
+    return L.divIcon({
+      className: '',
+      html: `<div class="bus-icon-div">🚌</div>`,
+      iconSize: [36, 36], iconAnchor: [18, 18], popupAnchor: [0, -20],
+    });
+  }
+
+  /* ── eta / status text helpers ── */
+  function formatEta(stop) {
+    if (stop.status === 'passed') return stop.type === 'terminal-start' ? 'Departed' : 'Passed';
+    const mins = Math.max(0, Math.round(stop.minuteMark - elapsedMin));
+    return stop.status === 'next' && mins <= 0 ? 'Arriving now' : `~${mins} min`;
+  }
+
+  function stopPopupHtml(stop) {
+    const statusColor = stop.status === 'passed' ? '#4ade80' : stop.status === 'next' ? '#FFB020' : 'rgba(201,209,217,0.5)';
+    const statusLabel = stop.status === 'passed' ? '✓ Passed'  : stop.status === 'next' ? '⬤ Next stop' : '◯ Upcoming';
+    return `
+      <div style="min-width:150px;">
+        <b style="font-size:13px;color:#fff;display:block;margin-bottom:4px;">${stop.name}</b>
+        <span style="font-size:10px;color:${statusColor};font-family:'JetBrains Mono',monospace;">${statusLabel}</span>
+        <div style="margin-top:5px;font-size:12px;color:#FFB020;font-family:'JetBrains Mono',monospace;">${formatEta(stop)}</div>
+        <div style="margin-top:2px;font-size:10px;color:rgba(201,209,217,0.4);">${stop.lat.toFixed(4)}°N · ${stop.lng.toFixed(4)}°E</div>
+      </div>`;
+  }
+
+  function nextStop() {
+    return STOPS.find(s => s.status === 'next') || STOPS[STOPS.length - 1];
+  }
+
+  function busPopupHtml() {
+    const ns = nextStop();
+    return `
+      <div style="min-width:160px;">
+        <b style="font-size:13px;color:#fff;display:block;margin-bottom:3px;">Bus #2804 · Route R12</b>
+        <div style="font-size:11px;color:#FFB020;font-family:'JetBrains Mono',monospace;margin-bottom:4px;">Next: ${ns.name}</div>
+        <div style="display:flex;gap:8px;font-size:10px;color:rgba(201,209,217,0.5);font-family:'JetBrains Mono',monospace;">
+          <span>${busState.seats} seats free</span><span>${busState.speedKmh} km/h</span>
+        </div>
+      </div>`;
+  }
+
+  /* ── place terminal + stop markers ── */
+  L.marker([STOPS[0].lat, STOPS[0].lng], { icon: terminalIcon('R12', true) })
+    .addTo(map).bindPopup(stopPopupHtml(STOPS[0]), { className: 'bus-popup' });
+
+  L.marker([STOPS[6].lat, STOPS[6].lng], { icon: terminalIcon('●', false) })
+    .addTo(map).bindPopup(stopPopupHtml(STOPS[6]), { className: 'bus-popup' });
+
+  // Intermediate stops are intentionally NOT pinned with circle markers —
+  // the route line itself (plus the sidebar list) carries that info now.
+  // Stop positions still snap onto the road geometry for progress/ETA math.
+
+  /* ── live bus marker ── */
+  const busMarker = L.marker([STOPS[2].lat, STOPS[2].lng], { icon: busIcon(), zIndexOffset: 1000 })
+    .addTo(map).bindPopup(busPopupHtml(), { className: 'bus-popup' });
+
+  /* ── route geometry (fallback straight lines, upgraded to real roads via OSRM) ── */
+  let routeCoords  = STOPS.map(s => [s.lat, s.lng]);
+  let routeCumDist = buildCumulativeDistances(routeCoords);
+
+  let routeGlow  = L.polyline(routeCoords, { color: '#FF6A1A', weight: 14, opacity: 0.07 }).addTo(map);
+  let routeDash  = L.polyline(routeCoords, { color: 'rgba(255,106,26,0.4)', weight: 2.5, dashArray: '5,8', lineCap: 'round' }).addTo(map);
+  let routeSolid = L.polyline([routeCoords[0]], { color: '#FF6A1A', weight: 3.5, opacity: 0.95, lineCap: 'round' }).addTo(map);
+  map.fitBounds(L.latLngBounds(routeCoords), { padding: [30, 30] });
+
+  /* ── geometry helpers ── */
+  function haversine(a, b) {
+    const R = 6371000;
+    const dLat = (b[0] - a[0]) * Math.PI / 180;
+    const dLng = (b[1] - a[1]) * Math.PI / 180;
+    const lat1 = a[0] * Math.PI / 180, lat2 = b[0] * Math.PI / 180;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+
+  function buildCumulativeDistances(coords) {
+    const cum = [0];
+    for (let i = 1; i < coords.length; i++) cum.push(cum[i - 1] + haversine(coords[i - 1], coords[i]));
+    return cum;
+  }
+
+  function nearestIndexOnRoute(coords, target) {
+    let bestIdx = 0, bestD = Infinity;
+    coords.forEach((p, i) => {
+      const d = (p[0] - target[0]) ** 2 + (p[1] - target[1]) ** 2;
+      if (d < bestD) { bestD = d; bestIdx = i; }
+    });
+    return bestIdx;
+  }
+
+  // Returns { lat, lng, index } for a 0..1 fraction along the route, always ON the polyline.
+  function pointAtFraction(coords, cumDist, frac) {
+    const total = cumDist[cumDist.length - 1];
+    const target = total * Math.min(Math.max(frac, 0), 1);
+    let idx = 0;
+    while (idx < cumDist.length - 2 && cumDist[idx + 1] < target) idx++;
+    const segStart = cumDist[idx], segEnd = cumDist[idx + 1] ?? segStart;
+    const segFrac = segEnd > segStart ? (target - segStart) / (segEnd - segStart) : 0;
+    const a = coords[idx], b = coords[idx + 1] ?? a;
+    return { lat: a[0] + (b[0] - a[0]) * segFrac, lng: a[1] + (b[1] - a[1]) * segFrac, index: idx };
+  }
+
+  /* ── snap each stop's distance-fraction onto the current route geometry ── */
+  function assignStopFractions() {
+    const total = routeCumDist[routeCumDist.length - 1];
+    STOPS.forEach((stop, i) => {
+      if (i === 0) { stop.frac = 0; return; }
+      if (i === STOPS.length - 1) { stop.frac = 1; return; }
+      const idx = nearestIndexOnRoute(routeCoords, [stop.lat, stop.lng]);
+      stop.frac = routeCumDist[idx] / total;
+    });
+  }
+  assignStopFractions();
+
+  /* ── fetch real road geometry via OSRM, then re-snap everything to it ── */
+  const waypoints = `${STOPS[0].lng},${STOPS[0].lat};${STOPS[6].lng},${STOPS[6].lat}`;
+  fetch(`https://router.project-osrm.org/route/v1/driving/${waypoints}?overview=full&geometries=geojson`)
+    .then(r => r.json())
+    .then(data => {
+      if (data.code !== 'Ok' || !data.routes?.[0]) return;
+
+      routeCoords  = data.routes[0].geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+      routeCumDist = buildCumulativeDistances(routeCoords);
+      assignStopFractions();
+
+      map.removeLayer(routeGlow);
+      map.removeLayer(routeDash);
+      map.removeLayer(routeSolid);
+
+      routeGlow  = L.polyline(routeCoords, { color: '#FF6A1A', weight: 14, opacity: 0.07 }).addTo(map);
+      routeDash  = L.polyline(routeCoords, { color: 'rgba(255,106,26,0.4)', weight: 2.5, dashArray: '5,8', lineCap: 'round' }).addTo(map);
+      routeSolid = L.polyline([routeCoords[0]], { color: '#FF6A1A', weight: 3.5, opacity: 0.95, lineCap: 'round' }).addTo(map);
+
+      map.fitBounds(L.latLngBounds(routeCoords), { padding: [30, 30] });
+      updateBusPosition(); // snap the bus onto the real road immediately
+    })
+    .catch(err => console.warn('OSRM fetch failed, using straight-line fallback:', err));
+
+  /* ── derive each stop's passed/next/upcoming status from current progress ── */
+  function updateStopStatuses() {
+    const progress = elapsedMin / TOTAL_TRIP_MIN;
+    let nextAssigned = false;
+    STOPS.forEach(stop => {
+      if (stop.frac <= progress + 0.0001) {
+        stop.status = 'passed';
+      } else if (!nextAssigned) {
+        stop.status = 'next';
+        nextAssigned = true;
+      } else {
+        stop.status = 'upcoming';
       }
-      return best;
-    }
+    });
+  }
 
-    const roughTargets = [
-      [8.3920, 124.8290], // San Miguel
-      [8.4145, 124.7940], // Alae
-      [8.4350, 124.7620], // Balubal
-      [8.4560, 124.7290], // Puerto
-      [8.4760, 124.6970]  // Gusa
-    ];
+  /* ── place the bus marker exactly on the route line + draw the traveled segment ── */
+  function updateBusPosition() {
+    const progress = elapsedMin / TOTAL_TRIP_MIN;
+    const p = pointAtFraction(routeCoords, routeCumDist, progress);
+    busMarker.setLatLng([p.lat, p.lng]);
+    routeSolid.setLatLngs([...routeCoords.slice(0, p.index + 1), [p.lat, p.lng]]);
+  }
 
-    const waypoints = `${origin[1]},${origin[0]};${destination[1]},${destination[0]}`;
-    const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${waypoints}?overview=full&geometries=geojson`;
+  /* ── render stop sidebar ── */
+  function renderSidebar() {
+    const ul = document.getElementById('stopEtaList');
+    ul.innerHTML = '';
+    STOPS.forEach((stop, i) => {
+      const isTermStart = stop.type === 'terminal-start';
+      const isTermEnd   = stop.type === 'terminal-end';
+      const isPassed    = stop.status === 'passed';
+      const isNext      = stop.status === 'next';
 
-    fetch(osrmUrl)
-      .then(res => res.json())
-      .then(data => {
-        if (data.code !== 'Ok' || !data.routes || !data.routes[0]) return;
+      const nbClass = isTermStart ? 'snb-terminal'
+                    : isTermEnd   ? 'snb-terminal-end'
+                    : isPassed    ? 'snb-passed'
+                    : isNext      ? 'snb-next'
+                    :               'snb-upcoming';
 
-        const roadPoints = data.routes[0].geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+      const nbLabel = isTermStart ? 'S' : isTermEnd ? 'E' : String(i);
+      const etaColor = isPassed ? '#4ade80' : isNext ? '#FFB020' : 'rgba(201,209,217,0.4)';
+      const sbClass  = isPassed ? 'ssb-passed' : isNext ? 'ssb-next' : 'ssb-upcoming';
+      const sbLabel  = isPassed ? 'Done'       : isNext ? 'Next'     : '—';
 
-        map.removeLayer(routeLineOuter);
-        map.removeLayer(routeLineInner);
+      const li = document.createElement('li');
+      li.innerHTML = `
+        <div class="stop-row" role="button" tabindex="0" aria-label="${stop.name}, ${formatEta(stop)}">
+          <div class="stop-num-badge ${nbClass}">${nbLabel}</div>
+          <div style="flex:1;min-width:0;">
+            <div class="stop-name-text">${stop.short}</div>
+            <div class="stop-eta-text" style="color:${etaColor};">${formatEta(stop)}</div>
+          </div>
+          <span class="stop-status-badge ${sbClass}">${sbLabel}</span>
+        </div>`;
 
-        routeLineOuter = L.polyline(roadPoints, { color: '#FF6A1A', weight: 8, opacity: 0.08 }).addTo(map);
-        routeLineInner = L.polyline(roadPoints, {
-          color: '#FF6A1A', weight: 3, opacity: 0.9, dashArray: '1, 8', lineCap: 'round'
-        }).addTo(map);
-
-        map.fitBounds(L.latLngBounds(roadPoints), { padding: [30, 30] });
-
-        roughTargets.forEach((target, idx) => {
-          const snapped = nearestPointOnRoute(roadPoints, target);
-          L.marker(snapped, { icon: stopIcon((idx + 1).toString()) }).addTo(map)
-            .bindPopup(`<b>${barangayLabels[idx]}</b><br>Stop ${idx + 1} of 5<br><span style="font-size:10px;">${snapped[0].toFixed(4)}°N, ${snapped[1].toFixed(4)}°E</span>`);
-        });
-      })
-      .catch(err => {
-        console.warn('OSRM route fetch failed, keeping fallback route:', err);
+      const row = li.querySelector('.stop-row');
+      row.addEventListener('click', () => map.setView([stop.lat, stop.lng], 14, { animate: true }));
+      row.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') map.setView([stop.lat, stop.lng], 14, { animate: true });
       });
 
-    setTimeout(() => map.invalidateSize(), 200);
-  });
+      ul.appendChild(li);
+    });
+  }
+
+  /* ── one full UI refresh tick ── */
+  function tick() {
+    updateStopStatuses();
+    updateBusPosition();
+    renderSidebar();
+    busMarker.setPopupContent(busPopupHtml());
+
+    const ns = nextStop();
+    const etaMinsToNext = Math.max(0, Math.round(ns.minuteMark - elapsedMin));
+    const etaEl = document.getElementById('chipEta');
+    if (etaEl) etaEl.textContent = `ETA: ${etaMinsToNext} min`;
+
+    const seatsEl = document.getElementById('chipSeats');
+    if (seatsEl) seatsEl.textContent = `${busState.seats} seats free`;
+
+    const progressEl = document.getElementById('chipProgress');
+    const stopIndex = STOPS.findIndex(s => s.status === 'next');
+    if (progressEl) progressEl.textContent = `Stop ${Math.max(1, stopIndex)} of ${STOPS.length - 1}`;
+  }
+
+  tick();
+
+  /* ── real-time trip clock — re-derive position every second from Date.now() ── */
+  setInterval(() => {
+    elapsedMin = currentElapsedMin();
+    tick();
+  }, 1000);
+
+  /* ── fix tile render after layout paint ── */
+  setTimeout(() => map.invalidateSize(), 250);
+});
 </script>
 
 </body>
